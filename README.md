@@ -226,3 +226,18 @@ Gold layer modeled as a star schema in Trino: one fact table and its dimensions,
 ### Issues
 
 - **`CSSException` in the pod logs**: the Hop Web CSS parser does not support some `box-shadow` rules, harmless
+
+## Lab: Bronze to silver with Hop
+- **Project**: `hop-project` (`/home/hop/hop-project`), environment `hop-project-development` with `LAB_BUCKET_NAME` and `AWS_S3_ENDPOINT`, versioned in `lab_hop/hop-project/`
+- **S3 connection**: metadata `onyxia` (region `us-east-1`, default authentication, endpoint `https://${AWS_S3_ENDPOINT}`, path-style), so paths read `onyxia://<bucket>/...`
+- **`silver-users.hpl`**: Text file input (breaks in enclosed fields) > String operations (trim, upper `sex`, lower `mail`) > Select values (`uuid` to `user_id`, `mail` to `email`) > Regex evaluation (`street`, `city`, `state`, `zip_code`) > Filter rows (`user_id` not null and `email` contains `@`), TRUE to `${DATA_ROOT}/silver/hop/users` (Parquet), FALSE to `${DATA_ROOT}/quarantine/users`
+- **`silver-orders.hpl`**: provided pipeline, run after the users pipeline
+- **Check with DuckDB**: users 50, with a city 44 (6 military addresses). Orders 2829, 8615 units, from `2020-01-01 00:02:17.891` to `2020-04-27 20:12:06.167`: the `orders.csv` of the bucket holds 2829 orders (not 5000 as in the statement), all kept, none in quarantine
+
+### Questions
+- **Why `Sort rows` before `Unique rows`?** `Unique rows` streams the rows and only compares each row with the previous one, so the duplicates of an `order_id` must be adjacent. Sorting by `order_id` then `ordered_at` descending also puts the most recent version first, the one that is kept. Spark does not need a global sort: `dropDuplicates` or a window `row_number()` partitioned by `order_id` and ordered by `ordered_at` desc shuffles the rows by key, then deduplicates inside each partition.
+- **Users pipeline vs `stg_users`**: same rules (trim, case, renames, address split with one regex, validity filter) and same result (50 users, 44 with a city). Hop is a graphical row-by-row stream where each transform is a step, with the rejected rows routed to a quarantine file through the FALSE hop. Spark expresses the same steps as lazy DataFrame transformations, optimized and run in parallel on the cluster.
+
+### Issues
+- **Expired AWS credentials**: the `hop-s3` Secret holds temporary credentials. Once expired, the Text file input finds no file and the run ends with 0 rows and no error. Refresh the credentials, recreate the Secret, restart the pod and register the project again (`hop-conf.sh`)
+- **DuckDB stored secret**: an old persistent S3 secret took precedence, solved with a secret scoped to the bucket in `init.sql`

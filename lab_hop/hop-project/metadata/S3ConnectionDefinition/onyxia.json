@@ -1,0 +1,12 @@
+{
+  "profileName": "",
+  "cacheTtlSeconds": "5",
+  "partSize": "5MB",
+  "pathStyleAccess": true,
+  "description": "",
+  "endpoint": "https://${AWS_S3_ENDPOINT}",
+  "virtualPath": "",
+  "name": "onyxia",
+  "authenticationType": "DEFAULT",
+  "region": "us-east-1"
+}
