@@ -213,3 +213,16 @@ Gold layer modeled as a star schema in Trino: one fact table and its dimensions,
 - **Query**: `orders_by_state_month` rebuilt from the star only, without reading the silver layer
 - **Validation**: same number of orders and units as the silver layer, and every fact row finds its 3 dimension rows
 - **Git**: metadata of the 7 gold tables synced to `lab_trino/gold/` (data files excluded)
+
+## Lab: Deploy Apache Hop Web (k8s)
+- **VSCode service**: image `inseefrlab/onyxia-vscode-pyspark:py3.13.15-spark4.1.1` (Spark 4.1.1), container limits `cpu: 2`, `memory: 2000Mi`
+- **Configuration files** in `lab_hop/`:
+  - `server.xml`: Tomcat config with `RemoteIpValve` (`X-Forwarded-Proto`) so Hop Web keeps the HTTPS scheme behind the nginx Ingress
+  - `hop-web.yaml`: PVC `hop-web-data` (1Gi), Deployment `hop-web` (`apache/hop-web:2.19.0`), Service and Ingress
+- **Kubernetes objects**: ConfigMap `hop-web-server-xml`, Secret `hop-s3` (temporary AWS credentials, S3 endpoint and bucket, not versioned)
+- **Deployment**: pod `hop-web` `Running` 1/1, PVC `Bound`, `https://hop-web-user-m-valiente-ece.lab.adm.adaltas.cloud/` redirects to `/ui` and returns `200 OK`
+- **S3**: `orders.csv` and `users.csv` listed in `bronze/` and copied into the pod under `/home/hop/hop-project/data/bronze`
+
+### Issues
+
+- **`CSSException` in the pod logs**: the Hop Web CSS parser does not support some `box-shadow` rules, harmless
